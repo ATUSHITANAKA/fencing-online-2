@@ -33,6 +33,13 @@ button.pri{background:var(--red);border-color:var(--red);color:#fff}
 button.pri:hover{background:#ff5a5a}
 button.go{background:var(--grn);border-color:var(--grn);color:#062014}
 :focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+#rand,#rankBtn{white-space:nowrap}
+#rankBtn{flex:.56;padding:0 6px}
+#rankList{max-height:min(46vh,300px);overflow-y:auto;font-size:14px}
+.rk{display:grid;grid-template-columns:1.8em 1fr auto;gap:0 8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.rk span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.rk span:nth-child(4){grid-column:2;color:var(--mut);font-size:12px}
+.rk.me{background:rgba(46,224,127,.14);border-radius:8px}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
 #bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
 #status{flex:1 1 220px;color:var(--mut);font-size:15px}
@@ -72,15 +79,23 @@ kbd{font:600 13px Oswald,sans-serif;background:#232833;border:1px solid var(--li
   <div id="lobby" class="panel">
     <h2>試合の準備</h2>
     <label>名前<input id="name" maxlength="12" autocomplete="nickname"></label>
-    <div class="row"><button id="create" class="pri">部屋を作る</button></div>
+    <div class="row"><button id="rand" class="pri">ランダムマッチ</button><button id="rankBtn" hidden>ランキング</button></div>
+    <div class="row"><button id="create">友達と：部屋を作る</button></div>
     <div class="row"><input id="code" maxlength="8" placeholder="部屋コード" autocapitalize="off" aria-label="部屋コード"><button id="join" class="go">参加</button></div>
     <div class="row"><select id="lvl" aria-label="CPUの強さ"><option value="0">やさしい</option><option value="1" selected>ふつう</option><option value="2">つよい</option></select><button id="cpu">CPUと練習</button></div>
     <p id="net" class="note">オンライン接続を確認中…</p>
   </div>
+  <div id="rank" class="panel" hidden>
+    <h2>ランキング</h2>
+    <div id="rankList"></div>
+    <p id="rankMe" class="note"></p>
+    <div class="row"><button id="rankClose">もどる</button></div>
+  </div>
   <div id="result" class="panel" hidden>
     <h2 id="resText"></h2>
     <p id="resSub" class="note"></p>
-    <div class="row"><button id="again" class="pri">もう一度</button><button id="toLobby">ロビーへ</button></div>
+    <p id="resRate" class="note"></p>
+    <div class="row"><button id="again" class="pri">もう一度</button><button id="next" hidden>別の相手</button><button id="toLobby">ロビーへ</button></div>
   </div>
 </div>
 <div id="pad">
@@ -105,7 +120,8 @@ kbd{font:600 13px Oswald,sans-serif;background:#232833;border:1px solid var(--li
     <li>ファントは外すと体が伸びたまま約0.4秒止まり、受けられると約1秒固まる。そこを突き返すチャンス</li>
     <li>同時に突き合うと両方に1本</li></ul></div>
   <div><h3>オンライン対戦のしかた</h3><ul>
-    <li>「部屋を作る」でコードが出るので、相手に伝える</li>
+    <li>「ランダムマッチ」を押すと、同じように相手を探している人と自動で対戦。待っている間はCPUと練習できる</li>
+    <li>友達と遊ぶときは「部屋を作る」でコードが出るので、相手に伝える</li>
     <li>相手はこのページを開いてコードを入れて「参加」。アカウントは不要</li>
     <li>3人目以降は観戦になる</li></ul></div>
 </section>
@@ -143,6 +159,64 @@ window.P2PRoom={join(name){return new Promise((resolve,reject)=>{
   peer.on('open',id=>{myId=id;host=true;peer.on('connection',c=>c.on('open',()=>wire(c)));ready()});
   peer.on('error',e=>{if(!done&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){};asClient()}else fail(e.type||'error')});
 })}};
+/* Random match without a server: the first seeker claims a well-known waiting ID, the next one connects to it and both move to a private room. */
+window.P2PMatch=cb=>{
+  const WAIT='fencing-duel2-wait-',SLOTS=4,ABC='abcdefghjkmnpqrstuvwxyz23456789';
+  let peer=null,busy=false,dead=false,miss=null;const timers=new Set();
+  const later=(f,ms)=>{const t=setTimeout(()=>{timers.delete(t);if(!dead)f()},ms);timers.add(t);return t};
+  const say=(c,m)=>{try{c.send(m)}catch(e){}};
+  const drop=()=>{const p=peer;peer=null;miss=null;if(p)try{p.destroy()}catch(e){}};
+  const restart=ms=>{drop();busy=false;later(()=>claim(0),ms+Math.random()*600)};
+  const end=()=>{dead=true;for(const t of timers)clearTimeout(t);timers.clear();const p=peer;peer=null;setTimeout(()=>{if(p)try{p.destroy()}catch(e){}},1500)};
+  /* ask the waiter at slot k for a match */
+  const ask=(p,k)=>new Promise(res=>{
+    let fin=false,mine=false,code='',tm=0;
+    const c=p.connect(WAIT+k,{serialization:'json'});
+    const done=ok=>{if(fin)return;fin=true;clearTimeout(tm);miss=null;if(!ok){if(mine)busy=false;try{c&&c.close()}catch(e){}}res(ok?code:'')};
+    miss=()=>done(false);tm=setTimeout(()=>done(false),7000);
+    if(!c)return done(false);
+    c.on('open',()=>say(c,{t:'hi'}));
+    c.on('close',()=>done(false));c.on('error',()=>done(false));
+    c.on('data',d=>{if(fin||!d)return;
+      if(d.t==='room'&&/^[a-z0-9]{8}$/.test(d.code)){
+        if(busy||dead){say(c,{t:'no'});return later(()=>done(false),200)}
+        busy=mine=true;code=d.code;say(c,{t:'ok'});clearTimeout(tm);tm=setTimeout(()=>done(false),16000)}
+      else if(d.t==='go'&&mine)done(true);
+      else if(d.t==='busy')done(false)});
+  });
+  const got=code=>{if(dead)return;end();cb.guest(code)};
+  /* answer someone who came to my slot */
+  const serve=c=>{let mine=false,ok=false,code='',tm=0;
+    const free=()=>{clearTimeout(tm);if(mine&&!ok){mine=false;busy=false}};
+    c.on('close',free);c.on('error',free);
+    c.on('data',d=>{if(!d||dead)return;
+      if(d.t==='hi'){if(busy)return say(c,{t:'busy'});
+        busy=mine=true;for(let i=0;i<8;i++)code+=ABC[Math.random()*ABC.length|0];say(c,{t:'room',code});tm=setTimeout(free,6000)}
+      else if(d.t==='no')free();
+      else if(d.t==='ok'&&mine&&!ok){ok=true;clearTimeout(tm);
+        cb.host(code).then(r=>{if(r){say(c,{t:'go'});end()}else if(!dead){try{c.close()}catch(e){}restart(1000)}})}});
+  };
+  const claim=k=>{
+    const p=peer=new Peer(WAIT+k);
+    p.on('open',()=>{if(p!==peer)return;
+      const scan=async()=>{for(let j=0;j<k;j++){if(p!==peer||busy)break;const r=await ask(p,j);if(r)return got(r)}if(p===peer)later(scan,3000+Math.random()*1500)};
+      if(k)later(scan,1500)});
+    p.on('connection',serve);
+    p.on('disconnected',()=>{if(p===peer&&!dead&&!busy)restart(2000)});
+    p.on('error',e=>{if(p!==peer||dead)return;
+      if(e.type==='unavailable-id'){drop();visit(k)}
+      else if(e.type==='peer-unavailable'){if(miss)miss()}
+      else if(e.type!=='webrtc'&&!busy)restart(3000)});
+  };
+  const visit=k=>{
+    const p=peer=new Peer();
+    p.on('open',async()=>{if(p!==peer)return;const r=await ask(p,k);if(r)return got(r);if(p!==peer||dead)return;
+      drop();if(k+1<SLOTS)claim(k+1);else later(()=>claim(0),1500+Math.random()*2000)});
+    p.on('error',e=>{if(p!==peer||dead)return;if(e.type==='peer-unavailable'){if(miss)miss()}else if(e.type!=='webrtc'&&!busy)restart(3000)});
+  };
+  claim(0);
+  return{stop:()=>{if(!dead)end()}};
+};
 </script>
 <!-- three.js (MIT License, https://threejs.org/license) is bundled below -->
 <script>
@@ -4958,7 +5032,7 @@ function showResult(){
   else{const w=s[0]>s[1]?0:1;t=me?(me.side===w?'あなたの勝ち！':'あなたの負け'):(w?G.R:G.L).name+' の勝ち'}
   $('resText').textContent=t;
   $('resSub').textContent=`${G.L.name} ${s[0]} − ${s[1]} ${G.R.name}`;
-  $('again').disabled=!me;$('again').textContent='もう一度';
+  $('again').hidden=false;$('next').hidden=!G.rand;$('resRate').textContent='';if(me&&G.rand)report(s[me.side],s[1-me.side]);$('again').disabled=!me;$('again').textContent='もう一度';
   $('result').hidden=false;
   if(me)$('again').focus();
 }
@@ -4975,9 +5049,10 @@ function saveName(){try{localStorage.setItem('fence-name',$('name').value)}catch
 const ABC='abcdefghjkmnpqrstuvwxyz23456789';
 function genCode(){let s='';for(let i=0;i<4;i++)s+=ABC[Math.random()*ABC.length|0];return s}
 let joining=false;
-const lock=b=>{for(const i of['create','join','cpu'])$(i).disabled=b};
-async function joinRoom(code){
-  if(joining)return;
+const lock=b=>{for(const i of['rand','create','join','cpu'])$(i).disabled=b};
+async function joinRoom(code,rand){
+  if(joining)return false;
+  if(!rand)stopFind();
   saveName();
   if(!room){$('net').textContent=roomTried?'オンライン接続が使えないため、CPUと練習のみ遊べます。':'まだ接続中です。少し待ってからもう一度押してください。';return}
   $('net').textContent='部屋に入っています…（最大10秒ほど）';
@@ -4986,16 +5061,94 @@ async function joinRoom(code){
   let r=null;
   try{r=await room.join('fence-'+code)}catch(e){$('net').textContent='部屋に入れませんでした（'+(e&&e.code||'error')+'）'}
   joining=false;lock(false);
-  if(!r)return;
+  if(!r)return false;
+  if(rand&&!finding){r.leave().catch(()=>{});return false}
+  if(rand)stopFind();
+  $('result').hidden=true;
   named=r;
-  newGame('online',{code,j:Date.now(),pair:''});
+  newGame('online',{code:rand?'':code,rc:code,j:Date.now(),pair:'',rand:!!rand,met:false,born:performance.now()});
   G.me=mk(0,getName());
   $('lobby').hidden=true;$('leave').hidden=false;$('copy').hidden=false;$('net').textContent='';
+  if(rand)$('copy').hidden=true;
   named.presence(pres()).catch(()=>{});
+  return true;
 }
+const RANK={"url":"","key":""};
+/* ranking: only random matches count; a result is recorded when both players report the same score */
+const UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+let rid=null;
+try{rid=JSON.parse(localStorage.getItem('fence-rank'))}catch(e){}
+if(!rid||!UUID.test(rid.id)||!rid.s){
+  try{rid={id:crypto.randomUUID(),s:crypto.randomUUID()+crypto.randomUUID()};localStorage.setItem('fence-rank',JSON.stringify(rid))}catch(e){rid=null}
+}
+const rankOn=()=>!!(RANK.url&&rid);
+const rpc=(fn,body,keep)=>fetch(RANK.url+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:!!keep,headers:{apikey:RANK.key,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()});
+function report(my,op,keep){
+  const o=G.me&&(G.me.side?G.L:G.R),el=$('resRate');
+  el.textContent='';
+  if(!rankOn()||!G.rand||!o||!UUID.test(o.uid)||o.uid===rid.id)return;
+  const g=G,body={p_match:G.rc+'-'+G.me.m,p_id:rid.id,p_secret:rid.s,p_name:getName(),p_opp:o.uid,p_me:my,p_op:op};
+  const tag=g.rtag=body.p_match,put=t=>{if(G===g&&g.rtag===tag)el.textContent=t};
+  put('レートを計算中…');
+  const go=n=>rpc('fd_report',body,keep).then(r=>{
+    if(r.status==='done')put('レート '+(r.rating-r.delta)+' → '+r.rating+'（'+(r.delta>0?'+':'')+r.delta+'）');
+    else if(r.status==='limit')put('同じ相手との試合は1日5回までランキングに入ります');
+    else if((r.status==='wait'||r.status==='mismatch')&&n<4&&!keep)setTimeout(()=>go(n+1),1500);
+    else put('この試合はランキングに入りませんでした');
+  }).catch(()=>{if(n<2&&!keep)setTimeout(()=>go(n+1),2000);else put('ランキングに接続できませんでした')});
+  go(0);
+}
+const midMatch=()=>G&&G.mode==='online'&&G.rand&&G.met&&!G.over&&G.me&&G.L&&G.R&&G.shown[0]+G.shown[1]>0;
+function forfeit(){if(midMatch()){report(0,5,true);G.rtag=''}}
+addEventListener('pagehide',forfeit);
+async function showRank(){
+  const b=$('rankList');b.textContent='読み込み中…';$('rankMe').textContent='';$('lobby').hidden=true;$('rank').hidden=false;
+  try{
+    const d=await rpc('fd_ranking',{p_id:rid.id});
+    b.textContent='';
+    if(!d.top.length)b.textContent='まだ記録がありません。ランダムマッチで最初の1人になろう！';
+    for(const p of d.top){
+      const li=document.createElement('div');li.className='rk'+(p.me?' me':'');
+      for(const t of[p.rank,p.name,p.rating,p.wins+'勝'+p.losses+'敗']){const s=document.createElement('span');s.textContent=t;li.append(s)}
+      b.append(li);
+    }
+    $('rankMe').textContent=d.me?'あなた：'+d.total+'人中 '+d.me.rank+'位（レート '+d.me.rating+'）':'ランダムマッチで1試合すると、あなたも載ります。';
+  }catch(e){b.textContent='ランキングを読み込めませんでした。時間をおいて試してください。'}
+}
+$('rankBtn').hidden=!rankOn();
+$('rankBtn').onclick=showRank;
+$('rankClose').onclick=()=>{$('rank').hidden=true;$('lobby').hidden=false};
+/* random match */
+let finding=null,findT0=0,findTick=0,hideT=0;
+function findMsg(){
+  const s=Math.floor((performance.now()-findT0)/1000);
+  if(!joining)$('net').textContent='対戦相手を探しています…（'+s+'秒）'+(s>=5?' CPUと練習しながら待てます。':'');
+  if(G.mode==='cpu')setStatus('CPUと練習中（対戦相手を探しています… '+s+'秒）');
+}
+function seek(){
+  const lost=()=>{if(finding){finding.stop();finding=seek()}};
+  return window.P2PMatch({host:code=>joinRoom(code,true),guest:code=>joinRoom(code,true).then(ok=>{if(!ok)lost()})});
+}
+function stopFind(){
+  if(!finding)return;
+  finding.stop();finding=null;clearInterval(findTick);clearTimeout(hideT);$('rand').textContent='ランダムマッチ';
+}
+function startFind(){
+  if(joining||finding)return;
+  saveName();
+  if(!room){$('net').textContent=roomTried?'オンライン接続が使えないため、CPUと練習のみ遊べます。':'まだ接続中です。少し待ってからもう一度押してください。';return}
+  findT0=performance.now();finding=seek();$('rand').textContent='探すのをやめる';findMsg();findTick=setInterval(findMsg,500);
+}
+$('rand').onclick=()=>{if(finding){stopFind();$('net').textContent='探すのをやめました。'}else startFind()};
+$('next').onclick=()=>{toLobby();startFind()};
+document.addEventListener('visibilitychange',()=>{
+  clearTimeout(hideT);
+  if(finding&&document.hidden)hideT=setTimeout(()=>{if(finding&&document.hidden&&!joining){stopFind();$('net').textContent='画面を離れていたので、相手を探すのを止めました。'}},30000);
+});
+addEventListener('pagehide',()=>{if(finding)stopFind()});
 function pres(){
   const f=G.me,r=v=>Math.round(v*1000)/1000;
-  return{p:1,j:G.j,n:f.name,x:r(f.x),ph:f.ph,a:f.aid,o:r(f.off),tp:r(f.tip),tm:r(f.tmax),r:f.rcv,pa:f.parA,m:f.m,w:f.want,k:f.k};
+  return{p:1,j:G.j,u:G.rand&&rid?rid.id:'',n:f.name,x:r(f.x),ph:f.ph,a:f.aid,o:r(f.off),tp:r(f.tip),tm:r(f.tmax),r:f.rcv,pa:f.parA,m:f.m,w:f.want,k:f.k};
 }
 function view(peer,old,side){
   const p=peer.presence||{};
@@ -5004,6 +5157,7 @@ function view(peer,old,side){
   v.x=num(p.x,v.x,-8,8);v.ph=PH.includes(p.ph)?p.ph:'idle';v.k=p.k==='f'?'f':'t';
   v.aid=num(p.a,0,0,1e6)|0;v.off=num(p.o,0,0,1);v.tip=num(p.tp,v.x,-12,12);v.tmax=num(p.tm,v.tip,-12,12);
   v.rcv=num(p.r,0,0,99)|0;v.parA=num(p.pa,0,0,1e6)|0;v.m=num(p.m,0,0,1e6)|0;v.want=num(p.w,0,0,1e6)|0;
+  v.uid=String(p.u||'').slice(0,36);
   v.name=String(p.n||'').slice(0,12)||'剣士';
   return v;
 }
@@ -5015,11 +5169,13 @@ function online(now,dt){
   if(mi>=0&&me.side!==mi){me.side=mi;me.dir=mi?-1:1;home(me)}
   const key=players.map(p=>p.peer).join('|');
   if(key!==G.pair){
+    if(players.length<2&&mi>=0){$('resRate').textContent='';if(midMatch())report(5,0)}
     G.pair=key;G.over=false;G.prev=null;G.shown=[0,0];$('result').hidden=true;
     if(mi>=0){me.rcv=0;me.m=0;me.want=0;me.handled=0;me.parA=0}
     G.L=G.R=null;
-    if(players.length===2)garde(now);else{G.halt=null;if(mi>=0)home(me)}
+    if(players.length===2){garde(now);if(G.rand&&!G.met)vib(60);G.met=true}else{G.halt=null;if(mi>=0)home(me);if(G.rand&&G.met){$('resText').textContent='相手が退出しました';$('resSub').textContent='';$('again').hidden=true;$('next').hidden=false;$('result').hidden=false}}
   }
+  if(G.rand&&!G.met&&now-G.born>15000){toLobby();startFind();return}
   const vs=players.map((p,i)=>i===mi?me:view(p,i?G.R:G.L,i));
   G.L=vs[0]||null;G.R=vs[1]||null;
   G.spect=mi<0;
@@ -5039,9 +5195,11 @@ function online(now,dt){
   if(players.length<2)s=`部屋コード「${G.code}」— 相手の参加を待っています`;
   else if(mi<0)s=`部屋「${G.code}」は2人そろっているので観戦中`;
   else s=`部屋「${G.code}」 ${G.L.name} 対 ${G.R.name}`;
+  if(G.rand)s=players.length<2?(G.met?'相手が退出しました':'相手とつないでいます…'):'ランダムマッチ '+G.L.name+' 対 '+G.R.name;
   setStatus(s);
 }
 function toLobby(){
+  forfeit();
   setPlay(false);
   if(named){named.leave().catch(()=>{});named=null}
   $('lobby').hidden=false;$('leave').hidden=true;$('copy').hidden=true;
@@ -5199,7 +5357,7 @@ function boardHD(W,H,now){
 }
 function bannerHD(W,H,now){
   let t='',c='#fff',a=1,z=1;const h=G.halt,wait=G.mode==='online'&&(!G.L||!G.R),inn=(e,d)=>Math.min(1,e/d);
-  if(wait){t='相手を待っています';c='#ffd54a'}
+  if(wait){t=G.rand?(G.met?'':'相手とつないでいます'):'相手を待っています';c='#ffd54a'}
   else if(h&&h.kind==='touch'){const e=now-h.start;t=h.lamps[0]&&h.lamps[1]?'クー・ドゥブル！':'トゥシェ！';c=h.lamps[0]&&h.lamps[1]?'#ffd54a':COL[h.lamps[0]?0:1];z=1+.7*(1-inn(e,150))**2;a=inn(e,90)}
   else if(h&&h.kind==='garde'){const e=now-h.start,e2=e<650?e:e-650;t=e<650?'アン・ガルド':'プレ？';a=inn(e2,120)}
   else if(now-G.allez<650){const e=now-G.allez;t='アレ！';z=1+e/2600;a=1-Math.max(0,(e-380)/270)}
@@ -5259,7 +5417,7 @@ function start(d){
   try{hd=HD.create($('gl'))}catch(e){console.warn('3D描画が使えないため通常画質で表示します',e);hd=null;$('gl').hidden=true}
   resize();startDemo();requestAnimationFrame(frame);
   roomTried=true;
-  if(window.P2PRoom&&window.Peer){room=window.P2PRoom;$('net').textContent='部屋を作るか、友達から聞いたコードを入れて参加してください。'}
+  if(window.P2PRoom&&window.Peer){room=window.P2PRoom;$('net').textContent='だれかと対戦するなら「ランダムマッチ」、友達とは部屋コードで対戦できます。'}
   else $('net').textContent='通信ライブラリを読み込めませんでした。CPUと練習で遊べます。';
 }
 start({});
