@@ -82,23 +82,59 @@ body.play .panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50
 #how ul{margin:0;padding-left:1.1em}
 #how li{margin:4px 0}
 kbd{font:600 13px Oswald,sans-serif;background:#232833;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 7px}
-@media(max-width:640px){.panel{position:static;transform:none;width:auto;margin:12px;border-radius:12px}}
+/* ---- lobby ---- */
+[hidden]{display:none!important}
+body:not(.play) #pad,body:not(.play) #bar{display:none}
+body:not(.play){background:radial-gradient(900px 500px at 12% -8%,rgba(255,64,64,.10),transparent 70%),radial-gradient(900px 500px at 92% 0,rgba(46,224,127,.08),transparent 70%),var(--bg)}
+h1 em{font:700 1.2em Oswald,sans-serif;color:var(--red);margin-left:.12em}
+.panel{border-radius:18px;background:rgba(13,16,23,.86);border-color:rgba(190,210,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(14px)}
+button{transition:background .15s,transform .1s}
+button:not(:disabled):active{transform:scale(.98)}
+.who{display:flex;align-items:center;gap:10px}
+.who label{white-space:nowrap;flex:none}
+#rankBtn{flex:none;padding:0 12px}
+#rand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-height:76px;margin:12px 0 4px;border:0;border-radius:16px;color:#fff;background:linear-gradient(180deg,#e8323a,#c4161f);box-shadow:0 8px 24px rgba(232,50,58,.32),inset 0 1px 0 rgba(255,255,255,.25)}
+#rand:hover{background:linear-gradient(180deg,#f03d45,#cd1b24)}
+#rand b{font-size:21px;line-height:1.3;letter-spacing:.03em}
+#rand small{font-size:13px;font-weight:400}
+#rand.on{background:#1d2531;box-shadow:inset 0 0 0 2px var(--grn);animation:seek 1.6s ease-in-out infinite}
+@keyframes seek{50%{box-shadow:inset 0 0 0 2px var(--grn),0 0 26px rgba(46,224,127,.4)}}
+@media(prefers-reduced-motion:reduce){#rand.on{animation:none}}
+.sec{margin-top:14px}
+.sec h3{margin:0 0 6px;font-size:14px;font-weight:700;color:#c3cad6}
+.sec .row{margin:0}
+.join{display:flex;flex:1.45!important}
+.join input{border-radius:10px 0 0 10px;border-right:0;padding:0 10px}
+.join input::placeholder{font-size:14px}
+.join button{flex:none;border-radius:0 10px 10px 0;padding:0 14px}
+#create{padding:0 8px;white-space:nowrap}
+.lv button{padding:0 4px;white-space:nowrap}
+#lobby .note{min-height:1.6em;margin-top:10px;text-align:center}
+#how{gap:12px;border-top:0;margin-top:0;align-items:start}
+#how details{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:0 16px}
+#how summary{cursor:pointer;font-weight:700;font-size:16px;padding:12px 0;min-height:44px}
+#how ul{padding-bottom:14px;font-size:15px}
+@media(min-width:900px){body:not(.play) .panel{left:32px;transform:translate(0,-50%);width:390px}}
+@media(max-width:899px){
+  body:not(.play) header.top{padding:10px 16px}
+  body:not(.play) #stage{margin:0 -16px;border-radius:0;background:none;overflow:visible}
+  body:not(.play) .panel{position:relative;left:auto;top:auto;transform:none;width:min(100% - 24px,480px);margin:-34px auto 0;padding:16px}
+}
 </style>
 </head>
 <body>
-<header class="top"><h1>フェンシング・デュエル2<span>ÉPÉE ONLINE</span></h1></header>
+<header class="top"><h1>フェンシング・デュエル<em>2</em><span>ÉPÉE ONLINE</span></h1></header>
 <main>
 <div id="stage">
   <canvas id="gl" aria-hidden="true"></canvas>
   <canvas id="cv" aria-label="試合場"></canvas>
   <div id="lobby" class="panel">
-    <h2>試合の準備</h2>
-    <label>名前<input id="name" maxlength="12" autocomplete="nickname"></label>
-    <div class="row"><button id="rand" class="pri">ランダムマッチ</button><button id="rankBtn" hidden>ランキング</button></div>
-    <div class="row"><button id="create">友達と：部屋を作る</button></div>
-    <div class="row"><input id="code" maxlength="8" placeholder="部屋コード" autocapitalize="off" aria-label="部屋コード"><button id="join" class="go">参加</button></div>
-    <div class="row"><select id="lvl" aria-label="CPUの強さ"><option value="0">やさしい</option><option value="1" selected>ふつう</option><option value="2">つよい</option></select><button id="cpu">CPUと練習</button></div>
-    <p id="net" class="note">オンライン接続を確認中…</p>
+    <div class="who"><label for="name">名前</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="剣士"><button id="rankBtn" hidden>ランキング</button></div>
+    <button id="rand"><b>ランダムマッチ</b><small>見つかるまでCPUと対戦</small></button>
+    <div class="sec"><h3>友達と対戦</h3><div class="row"><button id="create">部屋を作る</button><div class="join"><input id="code" maxlength="8" placeholder="部屋コード" autocapitalize="off" autocomplete="off" aria-label="部屋コード"><button id="join">参加</button></div></div></div>
+    <div class="sec"><h3>CPUと練習</h3><div class="row lv"><button data-lv="0">やさしい</button><button data-lv="1">ふつう</button><button data-lv="2">つよい</button></div></div>
+    <select id="lvl" hidden><option value="0">やさしい</option><option value="1" selected>ふつう</option><option value="2">つよい</option></select><button id="cpu" hidden></button>
+    <p id="net" class="note" role="status">オンライン接続を確認中…</p>
   </div>
   <div id="rank" class="panel" hidden>
     <h2>ランキング</h2>
@@ -122,23 +158,23 @@ kbd{font:600 13px Oswald,sans-serif;background:#232833;border:1px solid var(--li
 </div>
 <div id="bar"><span id="status">ロビー</span><button id="copy" hidden>コードをコピー</button><button id="leave" hidden>退出</button></div>
 <section id="how">
-  <div><h3>あそびかた</h3><ul>
+  <details open><summary>あそびかた</summary><ul>
     <li>「マルシェ」で1歩前へ、「ロンペ」で1歩下がる（押しっぱなしで連続）</li>
     <li>「突き」は腕を伸ばすだけ。近い間合い用で、出も戻りも速い</li>
     <li>「ファント」は大きく踏み込む突き。遠くまで届くが、外すと戻るまでスキだらけ</li>
     <li>相手の剣先が<b>黄色く光ったら</b>突きの合図なので「受け」かロンペで逃げる</li>
     <li>受けが決まると相手が固まるので、すかさず「突き」で1本</li>
-    <li>パソコンなら <kbd>←</kbd><kbd>→</kbd> で移動、<kbd>J</kbd>/<kbd>Space</kbd> で突き、<kbd>L</kbd> でファント、<kbd>K</kbd>/<kbd>F</kbd> で受け</li></ul></div>
-  <div><h3>ルール</h3><ul>
+    <li>パソコンなら <kbd>←</kbd><kbd>→</kbd> で移動、<kbd>J</kbd>/<kbd>Space</kbd> で突き、<kbd>L</kbd> でファント、<kbd>K</kbd>/<kbd>F</kbd> で受け</li></ul></details>
+  <details><summary>ルール</summary><ul>
     <li>剣先が相手に届けば1本。先に5本取ったら勝ち</li>
     <li>届く距離は突きがおよそ2.0m、ファントがおよそ2.4m。むやみに受けるとスキができる</li>
     <li>ファントは外すと体が伸びたまま約0.4秒止まり、受けられると約1秒固まる。そこを突き返すチャンス</li>
-    <li>同時に突き合うと両方に1本</li></ul></div>
-  <div><h3>オンライン対戦のしかた</h3><ul>
-    <li>「ランダムマッチ」を押すと、同じように相手を探している人と自動で対戦。待っている間はCPUと練習できる</li>
+    <li>同時に突き合うと両方に1本</li></ul></details>
+  <details><summary>オンライン対戦のしかた</summary><ul>
+    <li>「ランダムマッチ」を押すと、同じように相手を探している人と自動で対戦。見つかるまではCPUと対戦して、相手が見つかると自動で切り替わる</li>
     <li>友達と遊ぶときは「部屋を作る」でコードが出るので、相手に伝える</li>
     <li>相手はこのページを開いてコードを入れて「参加」。アカウントは不要</li>
-    <li>3人目以降は観戦になる</li></ul></div>
+    <li>3人目以降は観戦になる</li></ul></details>
 </section>
 </main>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -4975,6 +5011,35 @@ function ai(c,o,now,lv){
   if(inp.atk&&gap>2){inp.atk=0;inp.lun=1}
   return inp;
 }
+/* strong CPU: keeps its distance, attacks only when it can reach, and punishes misses */
+const S2={pt:.65,pf:.8,pun:.7,prep:.2,rate:.7};
+function aiStrong(c,o,now){
+  const gap=Math.abs(o.x-c.x),inp={atk:0,par:0,fwd:0,back:0,lun:0},wall=c.dir*c.x<-5.4;
+  const A=c.ai2||(c.ai2={act:null,seen:0,pun:0,prep:0,rip:c.rip,next:0,t:now});
+  const dt=Math.min(50,now-A.t);A.t=now;
+  const plan=(k,a,b)=>{A.act={k,at:now+rnd([a,b])}},hit=()=>gap<=1.95?'atk':'lun';
+  if(A.act&&now>=A.act.at){inp[A.act.k==='hit'?hit():A.act.k]=1;A.act=null;return inp}
+  if(o.ph==='wind'&&o.aid!==A.seen){
+    A.seen=o.aid;A.act=null;const r=Math.random(),far=gap>(o.k==='f'?2.35:1.95);
+    if(far){if(r<.5)plan('back',60,140)}
+    else if(o.k==='f'){if(r<S2.pf)plan('par',200,320);else if(r<S2.pf+.12&&!wall)plan('back',120,220)}
+    else if(r<S2.pt)plan('par',110,200);
+  }else if(c.rip!==A.rip&&now-c.rip<80){A.rip=c.rip;plan('hit',50,130)}
+  else if(!A.act&&A.pun!==o.aid&&(o.ph==='stun'||o.ph==='rec'&&o.k==='f')&&gap<2.35){A.pun=o.aid;if(o.ph==='stun'||Math.random()<S2.pun)plan('hit',90,190)}
+  else if(!A.act&&o.ph==='pcd'&&A.prep!==o.t0&&gap<2.3){A.prep=o.t0;if(Math.random()<.65)plan('hit',90,180)}
+  else if(!A.act&&o.ph==='mar'&&A.prep!==o.t0&&gap<2.6){A.prep=o.t0;if(Math.random()<S2.prep)plan('hit',110,200)}
+  if(A.act||c.ph!=='idle')return inp;
+  if(gap<2.3&&Math.random()<S2.rate*(gap<1.95?1.6:1)*dt/1000)inp[hit()]=1;
+  else if(Math.random()<.12*dt/1000)inp.par=1;
+  else if(now>A.next){
+    A.next=now+rnd([170,520]);const r=Math.random();
+    if(gap>2.95)inp.fwd=1;
+    else if(gap<1.9){if(!wall&&r<.6)inp.back=1}
+    else if(r<.42)inp.fwd=1;
+    else if(r<.72&&!wall)inp.back=1;
+  }
+  return inp;
+}
 function myInput(now,f){
   const t=k=>now-pT[k]<150||pT[k]>prevNow;
   const F=f.dir>0?'R':'L',B=f.dir>0?'L':'R';
@@ -5135,10 +5200,13 @@ $('rankBtn').onclick=showRank;
 $('rankClose').onclick=()=>{$('rank').hidden=true;$('lobby').hidden=false};
 /* random match */
 let finding=null,findT0=0,findTick=0,hideT=0;
+function randUI(on){const b=$('rand');b.classList.toggle('on',on);b.children[0].textContent=on?'相手を探しています…':'ランダムマッチ';b.children[1].textContent=on?'タップでやめる':'見つかるまでCPUと対戦'}
+for(const b of document.querySelectorAll('.lv button'))b.onclick=()=>{$('lvl').value=b.dataset.lv;$('cpu').click()};
 function findMsg(){
   const s=Math.floor((performance.now()-findT0)/1000);
-  if(!joining)$('net').textContent='対戦相手を探しています…（'+s+'秒）'+(s>=5?' CPUと練習しながら待てます。':'');
-  if(G.mode==='cpu')setStatus('CPUと練習中（対戦相手を探しています… '+s+'秒）');
+  $('rand').children[1].textContent=s+'秒 ・ タップでやめる';
+  if(!joining)$('net').textContent='まだ相手を探しています。下のCPUを選ぶと、対戦しながら待てます。';
+  if(G.mode==='cpu')setStatus('相手を探し中 '+s+'秒 ・ それまでCPUと対戦');
 }
 function seek(){
   const lost=()=>{if(finding){finding.stop();finding=seek()}};
@@ -5146,13 +5214,13 @@ function seek(){
 }
 function stopFind(){
   if(!finding)return;
-  finding.stop();finding=null;clearInterval(findTick);clearTimeout(hideT);$('rand').textContent='ランダムマッチ';
+  finding.stop();finding=null;clearInterval(findTick);clearTimeout(hideT);randUI(false);if(G.mode==='cpu')setStatus('CPUと練習中');
 }
 function startFind(){
   if(joining||finding)return;
   saveName();
   if(!room){$('net').textContent=roomTried?'オンライン接続が使えないため、CPUと練習のみ遊べます。':'まだ接続中です。少し待ってからもう一度押してください。';return}
-  findT0=performance.now();finding=seek();$('rand').textContent='探すのをやめる';findMsg();findTick=setInterval(findMsg,500);
+  findT0=performance.now();finding=seek();randUI(true);$('cpu').click();findMsg();findTick=setInterval(findMsg,500);
 }
 $('rand').onclick=()=>{if(finding){stopFind();$('net').textContent='探すのをやめました。'}else startFind()};
 $('next').onclick=()=>{toLobby();startFind()};
@@ -5245,7 +5313,7 @@ function startDemo(){
 }
 function local(now,dt){
   const{L,R}=G,fz=frozen(now);
-  const iL=G.mode==='cpu'?myInput(now,L):ai(L,R,now,1),iR=ai(R,L,now,G.lv);
+  const iL=G.mode==='cpu'?myInput(now,L):ai(L,R,now,1),iR=G.lv===2?aiStrong(R,L,now):ai(R,L,now,G.lv);
   const b=L.ph;step(L,iL,R,now,dt,fz);step(R,iR,L,now,dt,fz);
   if(G.mode==='cpu')consume(L,b);
   const cs=canScore(now);
@@ -5279,7 +5347,7 @@ let hd=null;
 function resize(){
   dpr=Math.min(hd?3:2,devicePixelRatio||1);
   const play=document.body.classList.contains('play'),w=$('stage').clientWidth;
-  const h=play?Math.max(180,Math.round($('stage').clientHeight)):Math.round(Math.max(300,Math.min(540,w*(w<600?.85:.5))));
+  const h=play?Math.max(180,Math.round($('stage').clientHeight)):Math.round(innerWidth<900?Math.max(150,Math.min(380,w*.62,innerHeight*.45)):Math.max(520,Math.min(600,w*.5)));
   cv.style.height=play?'':h+'px';cv.width=w*dpr;cv.height=h*dpr;
   $('gl').style.height=play?'':h+'px';if(hd)hd.resize(w,h,devicePixelRatio||1);
   crowd=[];let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -5340,11 +5408,14 @@ function draw(now){
 }
 function drawHD(now){
   const W=cv.width/dpr,H=cv.height/dpr;
+  const lb=G&&G.mode==='demo'?(innerWidth<900?1:2):0,lk=lb+'|'+W+'|'+H;
+  if(lk!==drawHD.lk){drawHD.lk=lk;if(lb===2)hd.cam.setViewOffset(W,H,-W*.38,-H*.17,W*1.3,H*1.3);else if(lb)hd.cam.setViewOffset(W,H,0,H*.04,W,H);else hd.cam.clearViewOffset()}
   hd.render(G,now);
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
   let g=cx.createRadialGradient(W/2,H*.55,Math.min(W,H)*.35,W/2,H*.55,Math.max(W,H)*.72);g.addColorStop(0,'rgba(2,4,10,0)');g.addColorStop(1,'rgba(2,4,10,.55)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   if(!G)return;
   for(const f of[G.L,G.R])if(f&&f.ph==='stun'){const p=hd.head(f.side),s=Math.max(22,Math.min(W/7,H/3.3)*.42);cx.font=`700 ${Math.round(s)}px Oswald,sans-serif`;cx.textAlign='center';cx.fillStyle='#ffe27a';cx.shadowColor='#ff9d00';cx.shadowBlur=16;cx.fillText('!',p[0],p[1]);cx.shadowBlur=0}
+  if(lb)return;
   boardHD(W,H,now);bannerHD(W,H,now);
 }
 drawHD.bad=0;
@@ -5372,7 +5443,7 @@ function boardHD(W,H,now){
 }
 function bannerHD(W,H,now){
   let t='',c='#fff',a=1,z=1;const h=G.halt,wait=G.mode==='online'&&(!G.L||!G.R),inn=(e,d)=>Math.min(1,e/d);
-  if(wait){t=G.rand?(G.met?'':'相手とつないでいます'):'相手を待っています';c='#ffd54a'}
+  if(wait){t=G.rand?(G.met?'':'対戦相手が見つかった！'):'相手を待っています';c='#ffd54a'}
   else if(h&&h.kind==='touch'){const e=now-h.start;t=h.lamps[0]&&h.lamps[1]?'クー・ドゥブル！':'トゥシェ！';c=h.lamps[0]&&h.lamps[1]?'#ffd54a':COL[h.lamps[0]?0:1];z=1+.7*(1-inn(e,150))**2;a=inn(e,90)}
   else if(h&&h.kind==='garde'){const e=now-h.start,e2=e<650?e:e-650;t=e<650?'アン・ガルド':'プレ？';a=inn(e2,120)}
   else if(now-G.allez<650){const e=now-G.allez;t='アレ！';z=1+e/2600;a=1-Math.max(0,(e-380)/270)}
@@ -5432,7 +5503,7 @@ function start(d){
   try{hd=HD.create($('gl'))}catch(e){console.warn('3D描画が使えないため通常画質で表示します',e);hd=null;$('gl').hidden=true}
   resize();startDemo();requestAnimationFrame(frame);
   roomTried=true;
-  if(window.P2PRoom&&window.Peer){room=window.P2PRoom;$('net').textContent='だれかと対戦するなら「ランダムマッチ」、友達とは部屋コードで対戦できます。'}
+  if(window.P2PRoom&&window.Peer){room=window.P2PRoom;$('net').textContent='無料・アカウント不要で遊べます。'}
   else $('net').textContent='通信ライブラリを読み込めませんでした。CPUと練習で遊べます。';
 }
 start({});
